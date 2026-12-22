@@ -82,7 +82,7 @@
         </operation>
     </file>
 
-    <file path="catalog/view/theme/default/template/product/{product,search,category,manufacturer_info,special}.twig">
+    <file path="catalog/view/theme/{default,dapice}/template/product/{product,search,category,manufacturer_info,special}.twig">
         <operation error="log">
             <search><![CDATA[{% if product.tax %}]]></search>
             <add position="after"><![CDATA[                {% if product.installment %}<div class="installment-item">{{ product.installment }}</div>{% endif %}]]></add>
@@ -109,7 +109,7 @@
         </operation>
     </file>
 
-    <file path="catalog/view/theme/default/template/extension/module/{latest,bestseller,special,featured}.twig">
+    <file path="catalog/view/theme/{default,dapice}/template/extension/module/{latest,bestseller,special,featured}.twig">
         <operation error="log">
             <search><![CDATA[{% if product.rating]]></search>
             <add position="before"><![CDATA[
@@ -120,7 +120,7 @@
         </operation>
     </file>
 
-    <file path="catalog/view/theme/default/template/product/product.twig">
+    <file path="catalog/view/theme/{default,dapice}/template/product/product.twig">
         <operation error="log">
             <search><![CDATA[{% if tax %}]]></search>
             <add position="before"><![CDATA[            {% if installment %}<div class="installment-plan-product-page">{{ installment }}</div>{% endif %}]]></add>
