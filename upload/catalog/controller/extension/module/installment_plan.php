@@ -67,17 +67,18 @@ class ControllerExtensionModuleInstallmentPlan extends Controller
 
         $data['installments'] = array();
 
-        // Calcular todas as parcelas válidas (≥ valor mínimo)
+        // A 1ª parcela (preço à vista) sempre existe; as demais precisam atingir o valor mínimo
         $valid_installments = array();
 
-        $best_installment = null;
+        // Última parcela SEM juros (a 1ª sempre existe): usada nos modos simple/line e na linha-resumo
+        $summary_installment = null;
 
-        // Maior parcela SEM juros válida (usada nos modos simple/line)
-        $best_interest_free_installment = null;
+        // Preço do produto (normal ou promocional), o mesmo em todas as parcelas
+        $text_price = $this->currency->format($price, $this->session->data['currency']);
 
-        for ($i = 1; $i <= $config['total_installments']; $i++) {
+        for ($i = 1; $i <= max(1, $config['total_installments']); $i++) {
             // Calcular valor da parcela
-            $is_interest_free = ($i <= $config['total_interest_free'] || $config['interest_rate'] == 0);
+            $is_interest_free = ($i == 1 || $i <= $config['total_interest_free'] || $config['interest_rate'] == 0);
 
             if ($is_interest_free) {
                 $installment_value = $price / $i;
@@ -89,8 +90,7 @@ class ControllerExtensionModuleInstallmentPlan extends Controller
                 $installment_text_sufix = $this->language->get('text_interest');
             }
 
-            // Se a parcela é válida (≥ valor mínimo), adiciona à lista
-            if ($installment_value >= $config['installment_amount']) {
+            if ($i == 1 || round($installment_value, 4) >= $config['installment_amount']) {
                 $text_installment_value = $this->currency->format($installment_value, $this->session->data['currency']);
                 $total_amount = '';
 
@@ -99,7 +99,7 @@ class ControllerExtensionModuleInstallmentPlan extends Controller
                 }
 
                 $installment_data = array(
-                    'text' => str_replace(array('[PARCELA]', '[PRECO]', '[TIPO_JUROS]'), array($i, $text_installment_value, $installment_text_sufix), $text_mask),
+                    'text' => str_replace(array('[PARCELA]', '[VALOR]', '[PRECO]', '[TIPO_JUROS]'), array($i, $text_installment_value, $text_price, $installment_text_sufix), $text_mask),
                     'installment' => $i,
                     'value' => $text_installment_value,
                     'interest_type' => $installment_text_sufix,
@@ -108,38 +108,20 @@ class ControllerExtensionModuleInstallmentPlan extends Controller
 
                 $valid_installments[] = $installment_data;
 
-                // Guarda a maior parcela válida (com ou sem juros)
-                $best_installment = $installment_data;
-
-                // Guarda a maior parcela válida SEM juros (referência simple/line)
                 if ($is_interest_free) {
-                    $best_interest_free_installment = $installment_data;
+                    $summary_installment = $installment_data;
                 }
             }
         }
-
-        // Se não há parcelas válidas, não mostra parcelamento
-        if (empty($valid_installments)) {
-            return '';
-        }
-
-        // Maior parcela SEM juros válida alimenta todos os resumos
-        // (modos simple/line e a linha-resumo do grid); fallback para a maior
-        // parcela válida caso nenhuma sem juros exista.
-        $summary_installment = $best_interest_free_installment ? $best_interest_free_installment : $best_installment;
 
         // Definir quais parcelas mostrar baseado no modo
         if ($show_mode == 'modal' || $show_mode == 'grid') {
             // Modos Modal/Grid: mostra todas as parcelas válidas
             $data['installments'] = $valid_installments;
         } else {
-            // Modos Simples/Line: mostra apenas a maior parcela SEM juros válida
+            // Modos Simples/Line: mostra apenas a última parcela SEM juros
             $data['installments'] = array($summary_installment);
         }
-
-        $installment_end = $summary_installment['installment'];
-        $installment_end_sufix = $summary_installment['interest_type'];
-        $installment_end_value = $summary_installment['value'];
 
         $data['interest_text'] = '';
 
@@ -147,11 +129,7 @@ class ControllerExtensionModuleInstallmentPlan extends Controller
             $data['interest_text'] = str_replace('[JUROS]', $config['interest_rate'], $this->language->get('text_interest_rate'));
         }
 
-        $data['text_installment_line'] = '';
-
-        if ($show_mode == 'modal' || $show_mode == 'grid') {
-            $data['text_installment_line'] = str_replace(array('[PARCELA]', '[PRECO]', '[TIPO_JUROS]'), array($installment_end, $installment_end_value, $installment_end_sufix), $text_mask);
-        }
+        $data['text_installment_line'] = ($show_mode == 'modal' || $show_mode == 'grid') ? $summary_installment['text'] : '';
 
         return $this->load->view('extension/module/installment_plan', $data);
     }
@@ -170,43 +148,45 @@ class ControllerExtensionModuleInstallmentPlan extends Controller
         if ($product_info) {
             $quantity = (int)$this->request->post['quantity'];
 
-            // options price
+            // Soma das opções selecionadas, SEM imposto (o imposto é aplicado uma única vez, no total)
             $options_price = 0;
 
-            if (isset($this->request->post['option']) && $this->request->post['option']) {
+            $selected = !empty($this->request->post['option']) ? $this->request->post['option'] : array();
 
+            if ($selected && (!$this->config->get('config_customer_price') || $this->customer->isLogged())) {
                 foreach ($this->model_catalog_product->getProductOptions($product_id) as $option) {
+                    if (!isset($selected[$option['product_option_id']])) {
+                        continue;
+                    }
+
+                    // (array) atende select/radio (valor único) e checkbox (lista)
+                    $selected_values = (array)$selected[$option['product_option_id']];
 
                     foreach ($option['product_option_value'] as $option_value) {
-                        if (isset($this->request->post['option'][$option['product_option_id']]) && $this->request->post['option'][$option['product_option_id']] == $option_value['product_option_value_id']) {
-                            if ($option_value['subtract'] || ($option_value['quantity'] > 0)) {
-                                if ((($this->config->get('config_customer_price') && $this->customer->isLogged()) || !$this->config->get('config_customer_price')) && (float)$option_value['price']) {
-                                    $price = $this->tax->calculate($option_value['price'], $product_info['tax_class_id'], $this->config->get('config_tax'));
-                                } else {
-                                    $price = false;
-                                }
-
-                                if ($price) {
-                                    if ($option_value['price_prefix'] === '+') {
-                                        $options_price += (float)$price;
-                                    }
-
-                                    if ($option_value['price_prefix'] === '-') {
-                                        $options_price -= (float)$price;
-                                    }
-                                }
+                        if (in_array($option_value['product_option_value_id'], $selected_values) && ($option_value['subtract'] || $option_value['quantity'] > 0)) {
+                            if ($option_value['price_prefix'] === '+') {
+                                $options_price += (float)$option_value['price'];
+                            } elseif ($option_value['price_prefix'] === '-') {
+                                $options_price -= (float)$option_value['price'];
                             }
                         }
                     }
-                    unset($price);
                 }
             }
 
-            $this->load->model('extension/module/installment_plan');
-            $base_price = $this->model_extension_module_installment_plan->getProductDiscount($product_id, $quantity);
+            // Mesma prioridade do carrinho: promoção > desconto por quantidade > preço normal
+            // Verifica se há preço promocional (special) com prioridade sobre o preço normal
+            if (isset($product_info['special']) && $product_info['special'] > 0 && $product_info['special'] < $product_info['price']) {
+                $base_price = $product_info['special'];
+            } else {
+                $this->load->model('extension/module/installment_plan');
+                $discount_price = $this->model_extension_module_installment_plan->getProductDiscount($product_id, $quantity);
 
-            if (!$base_price) {
-                $base_price = $product_info['price'];
+                if ($discount_price) {
+                    $base_price = $discount_price;
+                } else {
+                    $base_price = $product_info['price'];
+                }
             }
 
             $price = $this->tax->calculate($base_price + $options_price, $product_info['tax_class_id'], $this->config->get('config_tax')) * $quantity;
