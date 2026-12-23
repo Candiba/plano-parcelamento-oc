@@ -24,7 +24,7 @@ $_['tab_message']                           = 'Mensagem';
 $_['tab_about']                             = 'Sobre';
 
 // Entry
-$_['entry_help_default']                    = '<small>Os termos <strong>[PARCELA]</strong>, <strong>[PRECO]</strong> e <strong>[TIPO_JUROS]</strong> são obrigatórios para o perfeito funcionamento.</small>';
+$_['entry_help_default']                    = '<small>Os termos <strong>[PARCELA]</strong>, <strong>[VALOR]</strong>,  <strong>[PRECO]</strong> e <strong>[TIPO_JUROS]</strong> são obrigatórios para o perfeito funcionamento.</small>';
 $_['entry_installment_amount']              = 'Valor da parcela';
 $_['entry_interest_rate']                   = 'Taxa de juros (%)';
 $_['entry_total_installments']              = 'Total de parcelas';

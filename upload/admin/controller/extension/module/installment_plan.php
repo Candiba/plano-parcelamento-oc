@@ -2,7 +2,7 @@
 class ControllerExtensionModuleInstallmentPlan extends Controller
 {
     const EXT_MODULE = 'module_installment_plan';
-    private $version = 'v1.0';
+    private $version = 'v1.0.1';
     private $error = array();
 
     public function index()

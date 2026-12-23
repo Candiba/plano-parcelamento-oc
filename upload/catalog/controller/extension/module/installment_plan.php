@@ -61,8 +61,6 @@ class ControllerExtensionModuleInstallmentPlan extends Controller
             }
         }
 
-        //$data['total_installments'] = $this->config->get(self::EXT_MODULE . '_total_installments');
-
         $data['view_mode'] = $show_mode;
 
         $data['installments'] = array();
@@ -175,18 +173,15 @@ class ControllerExtensionModuleInstallmentPlan extends Controller
             }
 
             // Mesma prioridade do carrinho: promoção > desconto por quantidade > preço normal
-            // Verifica se há preço promocional (special) com prioridade sobre o preço normal
-            if (isset($product_info['special']) && $product_info['special'] > 0 && $product_info['special'] < $product_info['price']) {
-                $base_price = $product_info['special'];
-            } else {
-                $this->load->model('extension/module/installment_plan');
-                $discount_price = $this->model_extension_module_installment_plan->getProductDiscount($product_id, $quantity);
+            $base_price = $product_info['special'];
 
-                if ($discount_price) {
-                    $base_price = $discount_price;
-                } else {
-                    $base_price = $product_info['price'];
-                }
+            if (!$base_price) {
+                $this->load->model('extension/module/installment_plan');
+                $base_price = $this->model_extension_module_installment_plan->getProductDiscount($product_id, $quantity);
+            }
+
+            if (!$base_price) {
+                $base_price = $product_info['price'];
             }
 
             $price = $this->tax->calculate($base_price + $options_price, $product_info['tax_class_id'], $this->config->get('config_tax')) * $quantity;

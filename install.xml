@@ -138,12 +138,10 @@
                     data: formData,
                     dataType: 'json',
                     success: function(json) {
-                        if (json['status'] == 'success' && $('.installment-plan-product-page').length > 0 && json['installments']) {
-                            $('.installment-plan-product-page').fadeOut(150).html(json['installments']).fadeIn(50);
+                        $('.installment-plan-product-page').fadeOut(150).html(json['installments']).fadeIn(50);
                             
-                            // Re-inicializar componentes Bootstrap após AJAX
-                            $('.installment-plan-product-page .collapse').collapse();
-                        }
+                        // Re-inicializar componentes Bootstrap após AJAX
+                        $('.installment-plan-product-page .collapse').collapse();
                     },
                     error: function(error) {
                         console.log(error);
@@ -217,12 +215,10 @@
                     data: formData,
                     dataType: 'json',
                     success: function(json) {
-                        if (json['status'] == 'success' && $('.installment-plan-product-page').length > 0 && json['installments']) {
-                            $('.installment-plan-product-page').fadeOut(150).html(json['installments']).fadeIn(50);
+                        $('.installment-plan-product-page').fadeOut(150).html(json['installments']).fadeIn(50);
                             
-                            // Re-inicializar delegação de eventos Journal3 após AJAX
-                            $(document).trigger('journal3:reinit');
-                        }
+                        // Re-inicializar delegação de eventos Journal3 após AJAX
+                        $(document).trigger('journal3:reinit');
                     },
                     error: function(error) {
                         console.log(error);
